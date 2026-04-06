@@ -1,48 +1,72 @@
-# Fragpipe peptide ranking
+# Fragpipe Peptide Ranking
 
-### To reproduce the code in this repository
+This repository provides scripts to summarize FragPipe peptide results and generate peptide ranking outputs and heatmaps.
+
+## Prerequisites
+
+1. Docker installed and running.
+2. Access to image: `pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0`.
+
+## Quick Start
 
 1. Clone the repository:
-```
+
+```bash
 git clone git@github.com:rokitalab/fragpipe-peptide-ranking.git
+cd fragpipe-peptide-ranking
 ```
 
-2. Pull Docker container:
-```
+2. Pull the Docker image:
+
+```bash
 docker pull pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
 ```
 
-3. Start the Docker container
+3. Start the container from the repository root:
 
-From the `fragpipe-peptide-ranking` folder, run:
-
-```
-docker run --platform linux/amd64 --name <CONTAINER_NAME> -d -e PASSWORD=pass -p 8787:8787 -v $PWD:/home/rstudio/fragpipe-peptide-ranking pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
-```
-
-Users can also run Rstudio in the project docker container from a web browser using the instructions below:
-
-__Local Development in Rstudio__ (Max OS X and Linux users only)
-
-```
-docker run --platform linux/amd64 --name <CONTAINER_NAME> -d -e PASSWORD=pass -p 8787:8787 -v $PWD:/home/rstudio/tumor-enriched-splicing pgc-images.sbgenomics.com/rokita-lab/splicing-neoepitopes:latest
+```bash
+docker run --platform linux/amd64 \
+	--name <CONTAINER_NAME> \
+	-d \
+	-e PASSWORD=pass \
+	-p 8787:8787 \
+	-v "$PWD":/home/rstudio/fragpipe-peptide-ranking \
+	pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
 ```
 
-Then, navigate to `localhost:8787` in your web browser. The username for login is `rstudio` and the password will be whatever password is set in the `docker run` command above (default: `pass`).
+4. Open RStudio in a browser:
 
-__Development using Amazon EC2, depending on your open ports__
+- Local machine: `http://localhost:8787`
+- Remote VM/EC2: `http://<INSTANCE_IP>:8787`
 
-```
-docker run --platform linux/amd64 --name <CONTAINER_NAME> -d -e PASSWORD=pass -p 8787:8787 -v $PWD:/home/rstudio/fragpipe-peptide-ranking pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
-```
+Login credentials:
 
-Then, paste the instance IP address into your browser to start Rstudio. 
+- username: `rstudio`
+- password: value of `PASSWORD` above (default shown: `pass`)
 
-4. Execute the shell within the docker image; from the `tumor-enriched-splicing` folder, run: 
-```
+5. Open a shell in the running container:
+
+```bash
 docker exec -ti <CONTAINER_NAME> bash
 ```
 
-5.  
+## Run Impact Peptide Ranking Workflow
+
+From inside the repository:
+
+```bash
+cd analyses/impact-peptide-ranking
+bash run-peptide-ranking.sh --patient_id IMPACT002
+```
+
+Main outputs are written under:
+
+- `analyses/impact-peptide-ranking/cavatica-local/IMPACT002/`
+
+Including:
+
+- `IMPACT002_peptide_stats_summary.xlsx`
+- `IMPACT002_peptide_ranking.xlsx`
+- `IMPACT002_peptide_heatmap.pdf`
 
 
