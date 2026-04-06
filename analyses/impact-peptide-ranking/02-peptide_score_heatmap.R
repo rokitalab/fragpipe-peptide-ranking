@@ -7,9 +7,16 @@ library(readxl)
 library(optparse)
 ht_opt$message = FALSE
 
-patientid <- "IMPACT002"
+option_list <- list(
+  make_option("--patient_id", type = "character", default = "IMPACT002"),
+  make_option("--input_dir", type = "character", default = "cavatica-local")
+)
 
-fragpipe_dir <- normalizePath("cavatica-local", mustWork = FALSE)
+opt <- parse_args(OptionParser(option_list = option_list))
+
+patientid <- opt$patient_id
+
+fragpipe_dir <- normalizePath(opt$input_dir, mustWork = FALSE)
 results_dir <- file.path(fragpipe_dir, patientid)
 
 peptide_with_all_stats <- readxl::read_excel(file.path(paste0(results_dir, "/", patientid, "_peptide_stats_summary.xlsx")))

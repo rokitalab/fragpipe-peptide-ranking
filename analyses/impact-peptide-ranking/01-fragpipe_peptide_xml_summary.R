@@ -9,7 +9,7 @@ library(optparse)
 option_list <- list(
   make_option("--input_dir", type = "character", default = "cavatica-local"),
   make_option("--patient_id", type = "character", default = "IMPACT002"),
-  make_option("--ba_list", type = "character", default = "config/ba_dirs_apr6.txt")
+  make_option("--ba_list", type = "character", default = "config/ba_dirs_impact002.txt")
 )
 
 opt <- parse_args(OptionParser(option_list = option_list))

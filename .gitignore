@@ -50,5 +50,5 @@ rsconnect/
 
 # Local/remote data mounts for impact peptide ranking
 analyses/impact-peptide-ranking/cavatica/
-analyses/impact-peptide-ranking/cavatica-local/
+analyses/impact-peptide-ranking/cavatica-local-*
 analyses/impact-peptide-ranking/logs/

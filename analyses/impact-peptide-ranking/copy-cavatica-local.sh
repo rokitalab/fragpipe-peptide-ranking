@@ -2,7 +2,8 @@
 set -uo pipefail
 
 # Usage:
-#   bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact002
+#   bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact002 cavatica-local-impact002 config/ba_dirs_impact002.txt
+#   bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact005 cavatica-local-impact005 config/ba_dirs_impact005.txt
 #
 # Assumes:
 #   ./cavatica/projects/<project_path>/...
@@ -11,12 +12,25 @@ set -uo pipefail
 #   ./cavatica-local/
 
 PROJECT_PATH="${1:?Provide project path like childrens-bti/rood-impact-harmonization-impact002}"
+DEST_DIR_ARG="${2:-cavatica-local}"
+CFG_FILE_ARG="${3:-config/ba_dirs_impact002.txt}"
 
 ROOT="$(pwd)"
-CFG_FILE="$ROOT/config/ba_dirs_apr6.txt"
 CAVATICA_ROOT="$ROOT/../impact-peptide-ranking/cavatica"
 SRC_ROOT="$CAVATICA_ROOT/projects/$PROJECT_PATH"
-DEST_ROOT="$ROOT/cavatica-local"
+
+if [[ "$DEST_DIR_ARG" = /* ]]; then
+  DEST_ROOT="$DEST_DIR_ARG"
+else
+  DEST_ROOT="$ROOT/$DEST_DIR_ARG"
+fi
+
+if [[ "$CFG_FILE_ARG" = /* ]]; then
+  CFG_FILE="$CFG_FILE_ARG"
+else
+  CFG_FILE="$ROOT/$CFG_FILE_ARG"
+fi
+
 LOG_FILE="$DEST_ROOT/copy-cavatica-local.log"
 
 if [[ ! -d "$SRC_ROOT" ]]; then

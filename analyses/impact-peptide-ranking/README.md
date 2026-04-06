@@ -19,13 +19,36 @@ mkdir cavatica
 sbfs mount --project childrens-bti/rood-impact-harmonization-impact002 cavatica
 ```
 
-## Run bash script to copy files locally
+## Copy selected files locally
+
+Default example:
 ```
 bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact002
 ```
 
-## Run scripts locally to run ranking
+Project-specific local folder and BA list example:
+
+```
+bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact005 cavatica-local-impact005 config/ba_dirs_impact005.txt
+```
+
+Arguments:
+
+- arg 1: CAVATICA project path
+- arg 2: local destination folder name
+- arg 3: BA directory list file
+
+## Run ranking workflow
+
+Default example:
 ```
 cd /home/ubuntu/fragpipe-peptide-ranking/analyses/impact-peptide-ranking
 bash run-peptide-ranking.sh --patient_id IMPACT002
+```
+
+Project-specific local folder and BA list example:
+
+```
+cd /home/ubuntu/fragpipe-peptide-ranking/analyses/impact-peptide-ranking
+bash run-peptide-ranking.sh --patient_id IMPACT005 --input_dir cavatica-local-impact005 --ba_list config/ba_dirs_impact005.txt
 ```

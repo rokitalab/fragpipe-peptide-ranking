@@ -5,16 +5,19 @@ set -euo pipefail
 # Defaults
 ########################################
 PATIENT_ID=""
+INPUT_DIR=""
+BA_LIST=""
 
 ########################################
 # Usage
 ########################################
 usage() {
   echo "Usage:"
-  echo "  $0 --patient_id <PATIENT_ID>"
+  echo "  $0 --patient_id <PATIENT_ID> [--input_dir <DIR>] [--ba_list <FILE>]"
   echo
   echo "Example:"
   echo "  $0 --patient_id IMPACT002"
+  echo "  $0 --patient_id IMPACT005 --input_dir cavatica-local-impact005 --ba_list config/ba_dirs_impact005.txt"
   exit 1
 }
 
@@ -25,6 +28,14 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --patient_id)
       PATIENT_ID="$2"
+      shift 2
+      ;;
+    --input_dir)
+      INPUT_DIR="$2"
+      shift 2
+      ;;
+    --ba_list)
+      BA_LIST="$2"
       shift 2
       ;;
     -h|--help)
@@ -49,9 +60,19 @@ fi
 # Config
 ########################################
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-INPUT_DIR="$ROOT_DIR/cavatica-local"
+if [[ -z "$INPUT_DIR" ]]; then
+  INPUT_DIR="$ROOT_DIR/cavatica-local"
+elif [[ "$INPUT_DIR" != /* ]]; then
+  INPUT_DIR="$ROOT_DIR/$INPUT_DIR"
+fi
+
 R_SCRIPT="$ROOT_DIR/01-fragpipe_peptide_xml_summary.R"
-BA_LIST="$ROOT_DIR/config/ba_dirs_apr6.txt"
+if [[ -z "$BA_LIST" ]]; then
+  BA_LIST="$ROOT_DIR/config/ba_dirs_impact002.txt"
+elif [[ "$BA_LIST" != /* ]]; then
+  BA_LIST="$ROOT_DIR/$BA_LIST"
+fi
+
 LOG_DIR="$ROOT_DIR/logs"
 mkdir -p "$LOG_DIR"
 
@@ -76,7 +97,7 @@ if [[ ! -f "$BA_LIST" ]]; then
 fi
 
 ########################################
-# Run once; R will iterate over ba_dirs_apr6.txt
+# Run once; R will iterate over the selected BA list file
 ########################################
 echo "Running peptide XML summary for patient: $PATIENT_ID"
 echo "Input root: $INPUT_DIR"
