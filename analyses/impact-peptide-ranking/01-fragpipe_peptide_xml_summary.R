@@ -32,16 +32,6 @@ results_dir <- file.path(fragpipe_dir, patientid)
 
 if (!dir.exists(results_dir)) dir.create(results_dir)
 
-# original peptides detected
-original <- c("DLLLGLALPYPEK",
-              "VAAITALR",
-              "AIVSPTQVLERLQQ",
-              "ATAAGGALSLY",
-              "DDDGDIGLK",
-              "IILSDEGK",
-              "IQFLHIFLPVHPD",
-              "IYGTYLSVPV")
-
 #============================
 # helpers
 #============================
@@ -588,7 +578,6 @@ psm_peptide_summary <- if (nrow(psm_fraction_summary) > 0) {
 # 6) build final comprehensive sheet
 #============================
 peptide_with_all_stats <- peptide_df %>%
-  mutate(Original = ifelse(PeptideSequence %in% original, "Yes", NA_character_)) %>%
   left_join(
     msstats_joinable,
     by = stats_join_keys,
@@ -610,7 +599,6 @@ peptide_with_all_stats <- peptide_df %>%
     )
   ) %>%
   select(c(
-      "Original",
       "PeptideSequence",
       "fdr",
       "psm_best_Hyperscore",
