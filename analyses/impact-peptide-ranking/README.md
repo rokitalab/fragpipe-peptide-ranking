@@ -21,15 +21,10 @@ sbfs mount --project childrens-bti/rood-impact-harmonization-impact002 cavatica
 
 ## Copy selected files locally
 
-Default example:
-```
-bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact002
-```
-
 Project-specific local folder and BA list example:
 
 ```
-bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact005 cavatica-local-impact005 config/ba_dirs_impact005.txt
+bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact002 cavatica-local-impact002 config/ba_dirs_impact002.txt
 ```
 
 Arguments:
@@ -40,17 +35,22 @@ Arguments:
 
 ## Run ranking workflow
 
-Default example:
-```
-cd /home/ubuntu/fragpipe-peptide-ranking/analyses/impact-peptide-ranking
-bash run-peptide-ranking.sh --patient_id IMPACT002
-```
+Run script 01 inside the Docker container named `peptide-rank` (started from image `pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0`):
 
 Project-specific local folder and BA list example:
 
 ```
-cd /home/ubuntu/fragpipe-peptide-ranking/analyses/impact-peptide-ranking
-bash run-peptide-ranking.sh --patient_id IMPACT005 --input_dir cavatica-local-impact005 --ba_list config/ba_dirs_impact005.txt
+docker exec -ti peptide-rank bash -lc "cd /home/rstudio/fragpipe-peptide-ranking/analyses/impact-peptide-ranking && bash run-peptide-ranking.sh --patient_id IMPACT002 --input_dir cavatica-local-impact002 --ba_list config/ba_dirs_impact002.txt"
+```
+
+## Run heatmap script
+
+After the ranking workflow finishes, run script 02 inside the same Docker container to generate the peptide score heatmap.
+
+Project-specific local folder example:
+
+```
+docker exec -ti peptide-rank bash -lc "cd /home/rstudio/fragpipe-peptide-ranking/analyses/impact-peptide-ranking && Rscript 02-peptide_score_heatmap.R --patient_id IMPACT002 --input_dir cavatica-local-impact002"
 ```
 
 ## Unmount project

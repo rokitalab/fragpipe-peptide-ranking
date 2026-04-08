@@ -26,12 +26,12 @@ docker pull pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
 
 ```bash
 docker run --platform linux/amd64 \
-	--name <CONTAINER_NAME> \
-	-d \
-	-e PASSWORD=pass \
-	-p 8787:8787 \
-	-v "$PWD":/home/rstudio/fragpipe-peptide-ranking \
-	pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
+  --name peptide-rank \
+  -d \
+  -e PASSWORD=pass \
+  -p 8787:8787 \
+  -v "$PWD":/home/rstudio/fragpipe-peptide-ranking \
+  pgc-images.sbgenomics.com/rokita-lab/peptide-rank:v1.0.0
 ```
 
 4. Open RStudio in a browser:
@@ -47,26 +47,12 @@ Login credentials:
 5. Open a shell in the running container:
 
 ```bash
-docker exec -ti <CONTAINER_NAME> bash
+docker exec -ti peptide-rank bash
 ```
 
-## Run Impact Peptide Ranking Workflow
+## Detailed Workflow
 
-From inside the repository:
+For CAVATICA mount/copy steps and running both ranking scripts, see:
 
-```bash
-cd analyses/impact-peptide-ranking
-bash run-peptide-ranking.sh --patient_id IMPACT002
-```
-
-Main outputs are written under:
-
-- `analyses/impact-peptide-ranking/cavatica-local/IMPACT002/`
-
-Including:
-
-- `IMPACT002_peptide_stats_summary.xlsx`
-- `IMPACT002_peptide_ranking.xlsx`
-- `IMPACT002_peptide_heatmap.pdf`
-
+- [analyses/impact-peptide-ranking/README.md](analyses/impact-peptide-ranking/README.md)
 
