@@ -52,3 +52,13 @@ Project-specific local folder and BA list example:
 cd /home/ubuntu/fragpipe-peptide-ranking/analyses/impact-peptide-ranking
 bash run-peptide-ranking.sh --patient_id IMPACT005 --input_dir cavatica-local-impact005 --ba_list config/ba_dirs_impact005.txt
 ```
+
+## Unmount project
+
+After the workflow is done running, unmount the SBFS mount point:
+
+```
+sbfs unmount cavatica
+```
+
+If you used a different local mount directory, replace `cavatica` with that path.
