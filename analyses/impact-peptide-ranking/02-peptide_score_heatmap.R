@@ -126,7 +126,7 @@ ranked_peptides <- ranked_peptides %>%
       identification_score >= 0.50 &
         spectral_score       >= 0.50 &
         psm_best_Hyperscore  >= 12 &
-        psm_best_Expectation  <= 1e-2 &
+        psm_best_Expectation  <= 5e-2 &
         psm_best_SpectralSim >= 0.50 ~ "Tier 3",
 
       # Tier 4: everything else (lower confidence)
