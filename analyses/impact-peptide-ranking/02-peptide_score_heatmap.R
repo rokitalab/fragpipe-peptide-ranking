@@ -108,29 +108,23 @@ ranked_peptides <- peptide_rank_input %>%
 ranked_peptides <- ranked_peptides %>%
   mutate(
     tier = case_when(
-      # Tier 1: very high confidence and strong spectral evidence
-      identification_score >= 0.75 &
-        spectral_score       >= 0.75 &
-        psm_best_Hyperscore  >= 30  &
-        psm_best_Expectation  <= 1e-4  &
-        psm_best_SpectralSim >= 0.85 ~ "Tier 1",
+      # Tier 1: rank score >= 0.75 with strong spectral evidence
+      peptide_rank_score >= 0.75 &
+        psm_best_Hyperscore  >= 30 &
+        psm_best_Expectation <= 1e-4 ~ "Tier 1",
 
-      # Tier 2: high confidence and reasonable spectra
-      identification_score >= 0.50 &
-        spectral_score       >= 0.50 &
+      # Tier 2: rank score >= 0.5 with reasonable spectra
+      peptide_rank_score >= 0.5 &
         psm_best_Hyperscore  >= 20 &
-        psm_best_Expectation  <= 1e-3 &
-        psm_best_SpectralSim >= 0.70 ~ "Tier 2",
+        psm_best_Expectation <= 1e-3 ~ "Tier 2",
 
-      # Tier 3: moderate confidence and reasonable spectra
-      identification_score >= 0.50 &
-        spectral_score       >= 0.50 &
+      # Tier 3: rank score >= 0.25 with moderate spectra
+      peptide_rank_score >= 0.25 &
         psm_best_Hyperscore  >= 12 &
-        psm_best_Expectation  <= 5e-2 &
-        psm_best_SpectralSim >= 0.50 ~ "Tier 3",
+        psm_best_Expectation <= 5e-2 ~ "Tier 3",
 
       # Tier 4: everything else (lower confidence)
-      TRUE                              ~ "Tier 4"
+      TRUE ~ "Tier 4"
     ),
     tier = factor(tier, levels = c("Tier 1", "Tier 2", "Tier 3", "Tier 4"))
   ) %>%
