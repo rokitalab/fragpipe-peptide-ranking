@@ -174,8 +174,7 @@ mat <- heatmap_df %>%
     `PSM RTScore` = score_rtscore,
     `SPECTRAL score` = spectral_score,
 
-    `PSM intensity (Peptide)` = score_psm_int,
-    `ABUNDANCE` = abundance_score
+    `ABUNDANCE (PSM peptide intensity)` = abundance_score
   ) %>%
   as.matrix()
 
@@ -272,7 +271,7 @@ col_groups <- factor(
     "Overall",
     "Identification", "Identification", "Identification",
     "Spectral", "Spectral", "Spectral", "Spectral", "Spectral",
-    "Abundance", "Abundance"
+    "Abundance"
   ),
   levels = c("Overall", "Identification", "Spectral", "Abundance")
 )
@@ -326,6 +325,7 @@ main_ht <- Heatmap(
   show_column_names = TRUE,
   column_names_side = "top",
   column_names_gp = gpar(fontsize = 10),
+  width = unit(ncol(mat) * 0.7, "cm"),
   rect_gp = gpar(col = "black", lwd = 0.8),
   bottom_annotation = bottom_ha,
   column_title = "IMPACT002 tumor-specific peptide heatmap",
@@ -364,7 +364,7 @@ presence_ht <- Heatmap(
 
 ht_list <- main_ht + presence_ht
 
-pdf(file.path(paste0(results_dir, "/", patientid, "_peptide_heatmap.pdf")), height = 13, width = 10)
+pdf(file.path(paste0(results_dir, "/", patientid, "_peptide_heatmap.pdf")), height = 13, width = 9)
 draw(ht_list, merge_legends = TRUE)
 dev.off()
 
