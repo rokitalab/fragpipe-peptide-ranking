@@ -322,7 +322,7 @@ main_ht <- Heatmap(
   width = unit(ncol(mat) * 0.7, "cm"),
   rect_gp = gpar(col = "black", lwd = 0.8),
   bottom_annotation = bottom_ha,
-  column_title = "IMPACT002 tumor-specific peptide heatmap",
+  column_title = paste0(patientid, " tumor-specific peptide heatmap"),
   column_title_gp = gpar(fontsize = 12, fontface = "bold"),
   heatmap_legend_param = list(
     title = "Weight",
