@@ -24,6 +24,7 @@ sbfs mount --project childrens-bti/rood-impact-harmonization-impact002 cavatica
 Project-specific local folder and BA list example:
 
 ```
+mkdir -p cavatica-local-impact002
 bash copy-cavatica-local.sh childrens-bti/rood-impact-harmonization-impact002 cavatica-local-impact002 config/ba_dirs_impact002.txt
 ```
 
