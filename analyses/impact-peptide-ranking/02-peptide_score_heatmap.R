@@ -108,6 +108,9 @@ ranked_peptides <- peptide_rank_input %>%
 ranked_peptides <- ranked_peptides %>%
   mutate(
     tier = case_when(
+      # Force no-abundance peptides into Tier 4
+      abundance_score == 0 ~ "Tier 4",
+
       # Tier 1: rank score >= 0.75 with strong spectral evidence
       peptide_rank_score >= 0.75 &
         psm_best_Hyperscore  >= 30 &
