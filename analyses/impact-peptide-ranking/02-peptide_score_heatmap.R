@@ -53,6 +53,13 @@ peptide_rank_input <- peptide_with_all_stats %>%
     psm_best_Intensity =
       if (all(is.na(psm_best_Intensity))) NA_real_ else max(psm_best_Intensity, na.rm = TRUE),
 
+    perc_best_score =
+      if (all(is.na(perc_best_score))) NA_real_ else max(perc_best_score, na.rm = TRUE),
+    perc_best_qvalue =
+      if (all(is.na(perc_best_qvalue))) NA_real_ else min(perc_best_qvalue, na.rm = TRUE),
+    perc_best_pep =
+      if (all(is.na(perc_best_pep))) NA_real_ else min(perc_best_pep, na.rm = TRUE),
+
     .groups = "drop"
   )
 
@@ -78,28 +85,49 @@ pct_rank01_abundance <- function(x) {
 
 ranked_peptides <- peptide_rank_input %>%
   mutate(
-    score_psm_prob      = pct_rank01(psm_best_Probability),
-    score_hyperscore    = pct_rank01(psm_best_Hyperscore),
-    score_nextscore     = pct_rank01(psm_best_Nextscore),
-    score_spectralsim   = pct_rank01(psm_best_SpectralSim),
-    score_rtscore       = pct_rank01(psm_best_RTScore),
-    score_expect        = inv_pct_rank01(psm_best_Expectation),
-    score_psm_int       = pct_rank01_abundance(psm_best_Intensity),
+    # delta score: gap between top hit and runner-up
+    psm_best_delta_hyperscore = psm_best_Hyperscore - psm_best_Nextscore,
 
+    # ── Identification Confidence (Percolator) ──────────────────────────────
+    score_perc_score  = pct_rank01(perc_best_score),
+    score_perc_pep    = inv_pct_rank01(perc_best_pep),
+    score_perc_qvalue = inv_pct_rank01(perc_best_qvalue),
+
+    # ── Match Quality ───────────────────────────────────────────────────────
+    score_hyperscore       = pct_rank01(psm_best_Hyperscore),
+    score_delta_hyperscore = pct_rank01(psm_best_delta_hyperscore),
+
+    # ── Orthogonal Consistency ──────────────────────────────────────────────
+    score_spectralsim = pct_rank01(psm_best_SpectralSim),
+    score_rtscore     = pct_rank01(psm_best_RTScore),
+
+    # ── Abundance ───────────────────────────────────────────────────────────
+    score_psm_int = pct_rank01_abundance(psm_best_Intensity),
+
+    # retained for reference only (not used in composite score)
+    score_psm_prob  = pct_rank01(psm_best_Probability),
+    score_expect    = inv_pct_rank01(psm_best_Expectation),
+    score_nextscore = pct_rank01(psm_best_Nextscore),
+
+    # ── Category scores ─────────────────────────────────────────────────────
     identification_score = rowMeans(
-      cbind(score_psm_prob, score_expect),
+      cbind(score_perc_score, score_perc_pep, score_perc_qvalue),
       na.rm = TRUE
     ),
-    spectral_score = rowMeans(
-      cbind(score_hyperscore, score_nextscore, score_spectralsim, score_rtscore),
+    match_quality_score = rowMeans(
+      cbind(score_hyperscore, score_delta_hyperscore),
+      na.rm = TRUE
+    ),
+    consistency_score = rowMeans(
+      cbind(score_spectralsim, score_rtscore),
       na.rm = TRUE
     ),
     abundance_score = coalesce(score_psm_int, 0),
 
+    # ── Final rank score: 0.5 × Identification + 0.5 × Abundance ───────────
     peptide_rank_score =
-      0.3 * coalesce(identification_score, 0) +
-      0.3 * coalesce(spectral_score, 0) +
-      0.4 * coalesce(abundance_score, 0)
+      0.5 * coalesce(identification_score, 0) +
+      0.5 * coalesce(abundance_score, 0)
   ) %>%
 
   arrange(desc(peptide_rank_score))
@@ -111,20 +139,18 @@ ranked_peptides <- ranked_peptides %>%
       # Force no-abundance peptides into Tier 4
       abundance_score == 0 ~ "Tier 4",
 
-      # Tier 1: rank score >= 0.75 with strong spectral evidence
+      # Tier 1: rank score >= 0.75 with high Percolator confidence
       peptide_rank_score >= 0.75 &
-        psm_best_Hyperscore  >= 30 &
-        psm_best_Expectation <= 1e-4 ~ "Tier 1",
+        !is.na(perc_best_pep)    & perc_best_pep    <= 0.01 &
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.01 ~ "Tier 1",
 
-      # Tier 2: rank score >= 0.5 with reasonable spectra
+      # Tier 2: rank score >= 0.5 with reasonable Percolator confidence
       peptide_rank_score >= 0.5 &
-        psm_best_Hyperscore  >= 20 &
-        psm_best_Expectation <= 1e-3 ~ "Tier 2",
+        !is.na(perc_best_pep) & perc_best_pep <= 0.05 ~ "Tier 2",
 
-      # Tier 3: rank score >= 0.25 with moderate spectra
+      # Tier 3: rank score >= 0.25 with moderate Percolator confidence
       peptide_rank_score >= 0.25 &
-        psm_best_Hyperscore  >= 12 &
-        psm_best_Expectation <= 5e-2 ~ "Tier 3",
+        !is.na(perc_best_pep) & perc_best_pep <= 0.20 ~ "Tier 3",
 
       # Tier 4: everything else (lower confidence)
       TRUE ~ "Tier 4"
@@ -161,15 +187,18 @@ mat <- heatmap_df %>%
   transmute(
     `Rank score` = peptide_rank_score,
 
-    `PSM expectation` = score_expect,
-    `PSM Prob (Peptide-Spectrum Match)` = score_psm_prob,
-    `IDENTIFICATION score` = identification_score,
+    `Percolator score`       = score_perc_score,
+    `Percolator PEP`         = score_perc_pep,
+    `Percolator q-value`     = score_perc_qvalue,
+    `IDENTIFICATION score`   = identification_score,
 
-    `PSM Hyperscore` = score_hyperscore,
-    `PSM Nextscore` = score_nextscore,
-    `PSM SpectralSim` = score_spectralsim,
-    `PSM RTScore` = score_rtscore,
-    `SPECTRAL score` = spectral_score,
+    `PSM Hyperscore`         = score_hyperscore,
+    `PSM delta score`        = score_delta_hyperscore,
+    `MATCH QUALITY score`    = match_quality_score,
+
+    `PSM SpectralSim`        = score_spectralsim,
+    `PSM RTScore`            = score_rtscore,
+    `CONSISTENCY score`      = consistency_score,
 
     `ABUNDANCE (PSM peptide intensity)` = abundance_score
   ) %>%
@@ -266,11 +295,12 @@ stopifnot(nrow(presence_mat) == nrow(mat))
 col_groups <- factor(
   c(
     "Overall",
-    "Identification", "Identification", "Identification",
-    "Spectral", "Spectral", "Spectral", "Spectral", "Spectral",
+    "Identification", "Identification", "Identification", "Identification",
+    "Match Quality", "Match Quality", "Match Quality",
+    "Orthogonal Consistency", "Orthogonal Consistency", "Orthogonal Consistency",
     "Abundance"
   ),
-  levels = c("Overall", "Identification", "Spectral", "Abundance")
+  levels = c("Overall", "Identification", "Match Quality", "Orthogonal Consistency", "Abundance")
 )
 
 
