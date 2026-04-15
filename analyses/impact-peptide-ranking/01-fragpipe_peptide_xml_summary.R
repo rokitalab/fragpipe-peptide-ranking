@@ -447,6 +447,7 @@ read_fraction_psm <- function(results_dir, sample, task_id, fdr) {
     
     keep_cols <- intersect(
       c(
+        "Spectrum",
         "PeptideSequence",
         "Modified Peptide",
         "Prev AA",
@@ -505,6 +506,63 @@ if (nrow(psm_df) > 0) {
     )
 }
 
+#============================
+# 5.1) read fraction-level percolator target PSM files
+#============================
+
+read_fraction_percolator <- function(results_dir, sample, task_id, fdr) {
+  perc_files <- list.files(
+    results_dir,
+    pattern = "_percolator_target_psms\\.tsv$",
+    full.names = TRUE,
+    recursive = TRUE
+  )
+
+  if (length(perc_files) == 0) {
+    return(tibble())
+  }
+
+  map_dfr(perc_files, function(perc_file) {
+    frac_dir <- basename(dirname(perc_file))
+
+    dat <- read_tsv(perc_file, show_col_types = FALSE)
+
+    # PSMId format: {Spectrum}_{rank} — strip trailing rank integer
+    dat %>%
+      mutate(
+        Spectrum = str_replace(PSMId, "_\\d+$", ""),
+        fraction = frac_dir,
+        sample   = sample,
+        task_id  = task_id,
+        fdr      = fdr
+      ) %>%
+      select(
+        sample, task_id, fdr, fraction, Spectrum,
+        perc_score   = score,
+        perc_qvalue  = `q-value`,
+        perc_pep     = posterior_error_prob
+      )
+  })
+}
+
+perc_df <- map_dfr(seq_len(nrow(meta)), function(i) {
+  read_fraction_percolator(
+    results_dir = meta$dir[i],
+    sample      = meta$sample[i],
+    task_id     = meta$task_id[i],
+    fdr         = meta$fdr[i]
+  )
+})
+
+# join percolator features into psm_df on Spectrum key
+if (nrow(perc_df) > 0 && "Spectrum" %in% names(psm_df)) {
+  psm_df <- psm_df %>%
+    left_join(
+      perc_df,
+      by = c("sample", "task_id", "fdr", "fraction", "Spectrum")
+    )
+}
+
 # summarize psm
 psm_fraction_summary <- if (nrow(psm_df) > 0) {
   psm_df %>%
@@ -518,6 +576,9 @@ psm_fraction_summary <- if (nrow(psm_df) > 0) {
       psm_best_RTScore = if ("RTScore" %in% names(cur_data()) && !all(is.na(RTScore))) max(RTScore, na.rm = TRUE) else NA_real_,
       psm_best_Expectation = if ("Expectation" %in% names(cur_data()) && !all(is.na(Expectation))) min(Expectation, na.rm = TRUE) else NA_real_,
       psm_best_Intensity = if ("Intensity" %in% names(cur_data()) && !all(is.na(Intensity))) max(Intensity, na.rm = TRUE) else NA_real_,
+      perc_best_score  = if ("perc_score"  %in% names(cur_data()) && !all(is.na(perc_score)))  max(perc_score,  na.rm = TRUE) else NA_real_,
+      perc_best_qvalue = if ("perc_qvalue" %in% names(cur_data()) && !all(is.na(perc_qvalue))) min(perc_qvalue, na.rm = TRUE) else NA_real_,
+      perc_best_pep    = if ("perc_pep"    %in% names(cur_data()) && !all(is.na(perc_pep)))    min(perc_pep,    na.rm = TRUE) else NA_real_,
       .groups = "drop"
     )
 } else {
@@ -534,7 +595,10 @@ psm_fraction_summary <- if (nrow(psm_df) > 0) {
     psm_best_SpectralSim = numeric(),
     psm_best_RTScore = numeric(),
     psm_best_Expectation = numeric(),
-    psm_best_Intensity = numeric()
+    psm_best_Intensity = numeric(),
+    perc_best_score    = numeric(),
+    perc_best_qvalue   = numeric(),
+    perc_best_pep      = numeric()
   )
 }
 
@@ -552,6 +616,9 @@ psm_peptide_summary <- if (nrow(psm_fraction_summary) > 0) {
       psm_best_RTScore = if (!all(is.na(psm_best_RTScore))) max(psm_best_RTScore, na.rm = TRUE) else NA_real_,
       psm_best_Expectation = if (!all(is.na(psm_best_Expectation))) min(psm_best_Expectation, na.rm = TRUE) else NA_real_,
       psm_best_Intensity = if (!all(is.na(psm_best_Intensity))) max(psm_best_Intensity, na.rm = TRUE) else NA_real_,
+      perc_best_score  = if (!all(is.na(perc_best_score)))  max(perc_best_score,  na.rm = TRUE) else NA_real_,
+      perc_best_qvalue = if (!all(is.na(perc_best_qvalue))) min(perc_best_qvalue, na.rm = TRUE) else NA_real_,
+      perc_best_pep    = if (!all(is.na(perc_best_pep)))    min(perc_best_pep,    na.rm = TRUE) else NA_real_,
       psm_fraction_list = paste(sort(unique(fraction)), collapse = ";"),
       .groups = "drop"
     )
@@ -570,7 +637,10 @@ psm_peptide_summary <- if (nrow(psm_fraction_summary) > 0) {
     psm_best_RTScore = numeric(),
     psm_best_Expectation = numeric(),
     psm_best_Intensity = numeric(),
-    psm_fraction_list = character()
+    psm_fraction_list = character(),
+    perc_best_score    = numeric(),
+    perc_best_qvalue   = numeric(),
+    perc_best_pep      = numeric()
   )
 }
 
@@ -608,6 +678,9 @@ peptide_with_all_stats <- peptide_df %>%
       "psm_best_RTScore",
       "psm_best_Expectation",
       "psm_best_Intensity",
+      "perc_best_score",
+      "perc_best_qvalue",
+      "perc_best_pep",
       "sample",
       "Protein",
       "Prev AA",

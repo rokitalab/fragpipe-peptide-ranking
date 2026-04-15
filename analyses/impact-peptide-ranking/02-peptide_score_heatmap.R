@@ -9,7 +9,8 @@ ht_opt$message = FALSE
 
 option_list <- list(
   make_option("--patient_id", type = "character", default = "IMPACT002"),
-  make_option("--input_dir", type = "character", default = "cavatica-local")
+  make_option("--input_dir", type = "character", default = "cavatica-local"),
+  make_option("--pdf_height", type = "double", default = NA_real_)
 )
 
 opt <- parse_args(OptionParser(option_list = option_list))
@@ -53,6 +54,13 @@ peptide_rank_input <- peptide_with_all_stats %>%
     psm_best_Intensity =
       if (all(is.na(psm_best_Intensity))) NA_real_ else max(psm_best_Intensity, na.rm = TRUE),
 
+    perc_best_score =
+      if (all(is.na(perc_best_score))) NA_real_ else max(perc_best_score, na.rm = TRUE),
+    perc_best_qvalue =
+      if (all(is.na(perc_best_qvalue))) NA_real_ else min(perc_best_qvalue, na.rm = TRUE),
+    perc_best_pep =
+      if (all(is.na(perc_best_pep))) NA_real_ else min(perc_best_pep, na.rm = TRUE),
+
     .groups = "drop"
   )
 
@@ -78,55 +86,76 @@ pct_rank01_abundance <- function(x) {
 
 ranked_peptides <- peptide_rank_input %>%
   mutate(
-    score_psm_prob      = pct_rank01(psm_best_Probability),
-    score_hyperscore    = pct_rank01(psm_best_Hyperscore),
-    score_nextscore     = pct_rank01(psm_best_Nextscore),
-    score_spectralsim   = pct_rank01(psm_best_SpectralSim),
-    score_rtscore       = pct_rank01(psm_best_RTScore),
-    score_expect        = inv_pct_rank01(psm_best_Expectation),
-    score_psm_int       = pct_rank01_abundance(psm_best_Intensity),
+    # delta score: gap between top hit and runner-up
+    psm_best_delta_hyperscore = psm_best_Hyperscore - psm_best_Nextscore,
 
+    # ── Identification Confidence (Percolator) ──────────────────────────────
+    score_perc_score  = pct_rank01(perc_best_score),
+    score_perc_pep    = inv_pct_rank01(perc_best_pep),
+    score_perc_qvalue = inv_pct_rank01(perc_best_qvalue),
+
+    # ── Match Quality ───────────────────────────────────────────────────────
+    score_hyperscore       = pct_rank01(psm_best_Hyperscore),
+    score_delta_hyperscore = pct_rank01(psm_best_delta_hyperscore),
+
+    # ── Orthogonal Consistency ──────────────────────────────────────────────
+    score_spectralsim = pct_rank01(psm_best_SpectralSim),
+    score_rtscore     = pct_rank01(psm_best_RTScore),
+
+    # ── Abundance ───────────────────────────────────────────────────────────
+    score_psm_int = pct_rank01_abundance(psm_best_Intensity),
+
+    # retained for reference only (not used in composite score)
+    score_psm_prob  = pct_rank01(psm_best_Probability),
+    score_expect    = inv_pct_rank01(psm_best_Expectation),
+    score_nextscore = pct_rank01(psm_best_Nextscore),
+
+    # ── Category scores ─────────────────────────────────────────────────────
     identification_score = rowMeans(
-      cbind(score_psm_prob, score_expect),
+      cbind(score_perc_score, score_perc_pep, score_perc_qvalue),
       na.rm = TRUE
     ),
-    spectral_score = rowMeans(
-      cbind(score_hyperscore, score_nextscore, score_spectralsim, score_rtscore),
+    match_quality_score = rowMeans(
+      cbind(score_hyperscore, score_delta_hyperscore),
+      na.rm = TRUE
+    ),
+    consistency_score = rowMeans(
+      cbind(score_spectralsim, score_rtscore),
       na.rm = TRUE
     ),
     abundance_score = coalesce(score_psm_int, 0),
 
+    # ── Final rank score: 0.5 × Identification + 0.5 × Abundance ───────────
     peptide_rank_score =
-      0.3 * coalesce(identification_score, 0) +
-      0.3 * coalesce(spectral_score, 0) +
-      0.4 * coalesce(abundance_score, 0)
+      0.5 * coalesce(identification_score, 0) +
+      0.5 * coalesce(abundance_score, 0)
   ) %>%
 
   arrange(desc(peptide_rank_score))
 
-# add tiers
+# add neutral groups
 ranked_peptides <- ranked_peptides %>%
   mutate(
-    tier = case_when(
-      # Tier 1: rank score >= 0.75 with strong spectral evidence
+    peptide_group = case_when(
+      # Force no-abundance peptides into Group D
+      abundance_score == 0 ~ "Group D",
+
+      # Group A: highest rank score with strict q-value confidence
       peptide_rank_score >= 0.75 &
-        psm_best_Hyperscore  >= 30 &
-        psm_best_Expectation <= 1e-4 ~ "Tier 1",
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.01 ~ "Group A",
 
-      # Tier 2: rank score >= 0.5 with reasonable spectra
+      # Group B: strong rank score with good q-value confidence
       peptide_rank_score >= 0.5 &
-        psm_best_Hyperscore  >= 20 &
-        psm_best_Expectation <= 1e-3 ~ "Tier 2",
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.05 ~ "Group B",
 
-      # Tier 3: rank score >= 0.25 with moderate spectra
+      # Group C: moderate rank score with moderate q-value confidence
       peptide_rank_score >= 0.25 &
-        psm_best_Hyperscore  >= 12 &
-        psm_best_Expectation <= 5e-2 ~ "Tier 3",
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.10 ~ "Group C",
 
-      # Tier 4: everything else (lower confidence)
-      TRUE ~ "Tier 4"
+      # Group D: everything else
+      TRUE ~ "Group D"
     ),
-    tier = factor(tier, levels = c("Tier 1", "Tier 2", "Tier 3", "Tier 4"))
+    peptide_group = factor(peptide_group, levels = c("Group A", "Group B", "Group C", "Group D"))
   ) %>%
   select(-any_of(c("score_fractions", "score_entries", "reproducibility_score")))
 
@@ -158,15 +187,18 @@ mat <- heatmap_df %>%
   transmute(
     `Rank score` = peptide_rank_score,
 
-    `PSM expectation` = score_expect,
-    `PSM Prob (Peptide-Spectrum Match)` = score_psm_prob,
-    `IDENTIFICATION score` = identification_score,
+    `Percolator score`       = score_perc_score,
+    `Percolator PEP`         = score_perc_pep,
+    `Percolator q-value`     = score_perc_qvalue,
+    `IDENTIFICATION score`   = identification_score,
 
-    `PSM Hyperscore` = score_hyperscore,
-    `PSM Nextscore` = score_nextscore,
-    `PSM SpectralSim` = score_spectralsim,
-    `PSM RTScore` = score_rtscore,
-    `SPECTRAL score` = spectral_score,
+    `PSM Hyperscore`         = score_hyperscore,
+    `PSM delta score`        = score_delta_hyperscore,
+    `MATCH QUALITY score`    = match_quality_score,
+
+    `PSM SpectralSim`        = score_spectralsim,
+    `PSM RTScore`            = score_rtscore,
+    `CONSISTENCY score`      = consistency_score,
 
     `ABUNDANCE (PSM peptide intensity)` = abundance_score
   ) %>%
@@ -179,14 +211,14 @@ rownames(mat) <- heatmap_df$PeptideSequence
 #============================
 
 row_ha <- rowAnnotation(
-  Tier = heatmap_df$tier,
+  `Group (q-value)` = heatmap_df$peptide_group,
   Fractions = heatmap_df$fraction_group,
   col = list(
-    Tier = c(
-        "Tier 1" = "#009E73",
-        "Tier 2" = "#F0E442",
-        "Tier 3" = "#D55E00",
-        "Tier 4" = "#7570b3"
+    `Group (q-value)` = c(
+        "Group A" = "#009E73",
+        "Group B" = "#F0E442",
+        "Group C" = "#D55E00",
+        "Group D" = "#7570b3"
       ),
     Fractions = c(
       "1" = "#fddbc7",
@@ -198,9 +230,23 @@ row_ha <- rowAnnotation(
   ),
   gp = gpar(col = "black", lwd = 0.4),
   annotation_legend_param = list(
-    border = "black",
-    labels_gp = gpar(fontsize = 9),
-    title_gp  = gpar(fontsize = 10, fontface = "bold")
+    `Group (q-value)` = list(
+      at = c("Group A", "Group B", "Group C", "Group D"),
+      labels = c(
+        "A (<=0.01)",
+        "B (<=0.05)",
+        "C (<=0.10)",
+        "D (>0.10)"
+      ),
+      border = "black",
+      labels_gp = gpar(fontsize = 9),
+      title_gp = gpar(fontsize = 10, fontface = "bold")
+    ),
+    Fractions = list(
+      border = "black",
+      labels_gp = gpar(fontsize = 9),
+      title_gp = gpar(fontsize = 10, fontface = "bold")
+    )
   ),
   annotation_name_side = "top",
   annotation_name_gp = gpar(fontsize = 10),
@@ -263,11 +309,12 @@ stopifnot(nrow(presence_mat) == nrow(mat))
 col_groups <- factor(
   c(
     "Overall",
-    "Identification", "Identification", "Identification",
-    "Spectral", "Spectral", "Spectral", "Spectral", "Spectral",
+    "Identification", "Identification", "Identification", "Identification",
+    "Quality", "Quality", "Quality",
+    "Consistency", "Consistency", "Consistency",
     "Abundance"
   ),
-  levels = c("Overall", "Identification", "Spectral", "Abundance")
+  levels = c("Overall", "Identification", "Quality", "Consistency", "Abundance")
 )
 
 
@@ -287,7 +334,7 @@ bottom_ha <- HeatmapAnnotation(
         label = as.character(level)[1],
         x = unit(0.5, "npc"),
         y = unit(0.6, "npc"),
-        gp = gpar(fontsize = 8, fontface = "bold")
+        gp = gpar(fontsize = 7, fontface = "bold")
       )
     },
     gp = gpar(fill = NA, col = NA)
@@ -306,7 +353,8 @@ main_ht <- Heatmap(
   col = colorRamp2(c(0, 0.5, 1), c("white", "#9ecae1", "#08519c")),
   cluster_rows = FALSE,
   cluster_columns = FALSE,
-  row_split = heatmap_df$tier,
+  row_split = heatmap_df$peptide_group,
+  row_title = NULL,
   row_gap = unit(3, "mm"),
   show_row_names = TRUE,
   row_names_side = "left",
@@ -358,7 +406,12 @@ presence_ht <- Heatmap(
 
 ht_list <- main_ht + presence_ht
 
-pdf(file.path(paste0(results_dir, "/", patientid, "_peptide_heatmap.pdf")), height = 13, width = 9)
+n_peptides <- nrow(heatmap_df)
+auto_pdf_height <- 5 + 0.10 * n_peptides
+pdf_height <- ifelse(is.na(opt$pdf_height), auto_pdf_height, opt$pdf_height)
+pdf_height <- max(6, min(20, pdf_height))
+
+pdf(file.path(paste0(results_dir, "/", patientid, "_peptide_heatmap.pdf")), height = pdf_height, width = 9)
 draw(ht_list, merge_legends = TRUE)
 dev.off()
 
