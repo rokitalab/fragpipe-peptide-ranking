@@ -9,7 +9,8 @@ ht_opt$message = FALSE
 
 option_list <- list(
   make_option("--patient_id", type = "character", default = "IMPACT002"),
-  make_option("--input_dir", type = "character", default = "cavatica-local")
+  make_option("--input_dir", type = "character", default = "cavatica-local"),
+  make_option("--pdf_height", type = "double", default = NA_real_)
 )
 
 opt <- parse_args(OptionParser(option_list = option_list))
@@ -390,7 +391,12 @@ presence_ht <- Heatmap(
 
 ht_list <- main_ht + presence_ht
 
-pdf(file.path(paste0(results_dir, "/", patientid, "_peptide_heatmap.pdf")), height = 13, width = 9)
+n_peptides <- nrow(heatmap_df)
+auto_pdf_height <- 5 + 0.10 * n_peptides
+pdf_height <- ifelse(is.na(opt$pdf_height), auto_pdf_height, opt$pdf_height)
+pdf_height <- max(6, min(20, pdf_height))
+
+pdf(file.path(paste0(results_dir, "/", patientid, "_peptide_heatmap.pdf")), height = pdf_height, width = 9)
 draw(ht_list, merge_legends = TRUE)
 dev.off()
 
