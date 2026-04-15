@@ -54,6 +54,23 @@ Project-specific local folder example:
 docker exec -ti peptide-rank bash -lc "cd /home/rstudio/fragpipe-peptide-ranking/analyses/impact-peptide-ranking && Rscript 02-peptide_score_heatmap.R --patient_id IMPACT002 --input_dir cavatica-local-impact002"
 ```
 
+## Copy final outputs to results
+
+After script 01 and 02 finish for one run/patient, copy the three final output files from that patient folder inside your local input directory into `./results`.
+
+Example:
+
+```
+cd /home/ubuntu/fragpipe-peptide-ranking/analyses/impact-peptide-ranking
+PATIENT_ID=IMPACT002
+INPUT_DIR=cavatica-local-impact002
+
+mkdir -p results/${PATIENT_ID}
+cp ${INPUT_DIR}/${PATIENT_ID}/${PATIENT_ID}_peptide_stats_summary.xlsx results/${PATIENT_ID}/
+cp ${INPUT_DIR}/${PATIENT_ID}/${PATIENT_ID}_peptide_ranking.xlsx results/${PATIENT_ID}/
+cp ${INPUT_DIR}/${PATIENT_ID}/${PATIENT_ID}_peptide_heatmap.pdf results/${PATIENT_ID}/
+```
+
 ## Unmount project
 
 After the workflow is done running, unmount the SBFS mount point:
