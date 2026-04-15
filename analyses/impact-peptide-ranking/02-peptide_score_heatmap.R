@@ -211,10 +211,10 @@ rownames(mat) <- heatmap_df$PeptideSequence
 #============================
 
 row_ha <- rowAnnotation(
-  Group = heatmap_df$peptide_group,
+  `Group (q-value)` = heatmap_df$peptide_group,
   Fractions = heatmap_df$fraction_group,
   col = list(
-    Group = c(
+    `Group (q-value)` = c(
         "Group A" = "#009E73",
         "Group B" = "#F0E442",
         "Group C" = "#D55E00",
@@ -230,9 +230,23 @@ row_ha <- rowAnnotation(
   ),
   gp = gpar(col = "black", lwd = 0.4),
   annotation_legend_param = list(
-    border = "black",
-    labels_gp = gpar(fontsize = 9),
-    title_gp  = gpar(fontsize = 10, fontface = "bold")
+    `Group (q-value)` = list(
+      at = c("Group A", "Group B", "Group C", "Group D"),
+      labels = c(
+        "A (<=0.01)",
+        "B (<=0.05)",
+        "C (<=0.10)",
+        "D (>0.10)"
+      ),
+      border = "black",
+      labels_gp = gpar(fontsize = 9),
+      title_gp = gpar(fontsize = 10, fontface = "bold")
+    ),
+    Fractions = list(
+      border = "black",
+      labels_gp = gpar(fontsize = 9),
+      title_gp = gpar(fontsize = 10, fontface = "bold")
+    )
   ),
   annotation_name_side = "top",
   annotation_name_gp = gpar(fontsize = 10),
@@ -340,6 +354,7 @@ main_ht <- Heatmap(
   cluster_rows = FALSE,
   cluster_columns = FALSE,
   row_split = heatmap_df$peptide_group,
+  row_title = NULL,
   row_gap = unit(3, "mm"),
   show_row_names = TRUE,
   row_names_side = "left",
