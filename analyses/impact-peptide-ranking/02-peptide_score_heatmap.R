@@ -132,30 +132,29 @@ ranked_peptides <- peptide_rank_input %>%
 
   arrange(desc(peptide_rank_score))
 
-# add tiers
+# add neutral groups
 ranked_peptides <- ranked_peptides %>%
   mutate(
-    tier = case_when(
-      # Force no-abundance peptides into Tier 4
-      abundance_score == 0 ~ "Tier 4",
+    peptide_group = case_when(
+      # Force no-abundance peptides into Group D
+      abundance_score == 0 ~ "Group D",
 
-      # Tier 1: rank score >= 0.75 with high Percolator confidence
+      # Group A: highest rank score with strict q-value confidence
       peptide_rank_score >= 0.75 &
-        !is.na(perc_best_pep)    & perc_best_pep    <= 0.01 &
-        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.01 ~ "Tier 1",
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.01 ~ "Group A",
 
-      # Tier 2: rank score >= 0.5 with reasonable Percolator confidence
+      # Group B: strong rank score with good q-value confidence
       peptide_rank_score >= 0.5 &
-        !is.na(perc_best_pep) & perc_best_pep <= 0.05 ~ "Tier 2",
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.05 ~ "Group B",
 
-      # Tier 3: rank score >= 0.25 with moderate Percolator confidence
+      # Group C: moderate rank score with moderate q-value confidence
       peptide_rank_score >= 0.25 &
-        !is.na(perc_best_pep) & perc_best_pep <= 0.20 ~ "Tier 3",
+        !is.na(perc_best_qvalue) & perc_best_qvalue <= 0.10 ~ "Group C",
 
-      # Tier 4: everything else (lower confidence)
-      TRUE ~ "Tier 4"
+      # Group D: everything else
+      TRUE ~ "Group D"
     ),
-    tier = factor(tier, levels = c("Tier 1", "Tier 2", "Tier 3", "Tier 4"))
+    peptide_group = factor(peptide_group, levels = c("Group A", "Group B", "Group C", "Group D"))
   ) %>%
   select(-any_of(c("score_fractions", "score_entries", "reproducibility_score")))
 
@@ -211,14 +210,14 @@ rownames(mat) <- heatmap_df$PeptideSequence
 #============================
 
 row_ha <- rowAnnotation(
-  Tier = heatmap_df$tier,
+  Group = heatmap_df$peptide_group,
   Fractions = heatmap_df$fraction_group,
   col = list(
-    Tier = c(
-        "Tier 1" = "#009E73",
-        "Tier 2" = "#F0E442",
-        "Tier 3" = "#D55E00",
-        "Tier 4" = "#7570b3"
+    Group = c(
+        "Group A" = "#009E73",
+        "Group B" = "#F0E442",
+        "Group C" = "#D55E00",
+        "Group D" = "#7570b3"
       ),
     Fractions = c(
       "1" = "#fddbc7",
@@ -296,11 +295,11 @@ col_groups <- factor(
   c(
     "Overall",
     "Identification", "Identification", "Identification", "Identification",
-    "Match Quality", "Match Quality", "Match Quality",
-    "Orthogonal Consistency", "Orthogonal Consistency", "Orthogonal Consistency",
+    "Quality", "Quality", "Quality",
+    "Consistency", "Consistency", "Consistency",
     "Abundance"
   ),
-  levels = c("Overall", "Identification", "Match Quality", "Orthogonal Consistency", "Abundance")
+  levels = c("Overall", "Identification", "Quality", "Consistency", "Abundance")
 )
 
 
@@ -320,7 +319,7 @@ bottom_ha <- HeatmapAnnotation(
         label = as.character(level)[1],
         x = unit(0.5, "npc"),
         y = unit(0.6, "npc"),
-        gp = gpar(fontsize = 8, fontface = "bold")
+        gp = gpar(fontsize = 7, fontface = "bold")
       )
     },
     gp = gpar(fill = NA, col = NA)
@@ -339,7 +338,7 @@ main_ht <- Heatmap(
   col = colorRamp2(c(0, 0.5, 1), c("white", "#9ecae1", "#08519c")),
   cluster_rows = FALSE,
   cluster_columns = FALSE,
-  row_split = heatmap_df$tier,
+  row_split = heatmap_df$peptide_group,
   row_gap = unit(3, "mm"),
   show_row_names = TRUE,
   row_names_side = "left",
