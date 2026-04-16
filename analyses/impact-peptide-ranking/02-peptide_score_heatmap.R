@@ -31,6 +31,11 @@ peptide_rank_input <- peptide_with_all_stats %>%
   group_by(PeptideSequence) %>%
   summarise(
     Protein = first(na.omit(Protein)),
+    `Prev AA` = if (all(is.na(`Prev AA`))) NA_character_ else first(na.omit(`Prev AA`)),
+    `Next AA` = if (all(is.na(`Next AA`))) NA_character_ else first(na.omit(`Next AA`)),
+    Protein.Start = if (all(is.na(Protein.Start))) NA_real_ else first(na.omit(Protein.Start)),
+    Protein.End = if (all(is.na(Protein.End))) NA_real_ else first(na.omit(Protein.End)),
+    `Peptide Length` = if (all(is.na(`Peptide Length`))) NA_real_ else first(na.omit(`Peptide Length`)),
     sample = paste(sort(unique(na.omit(sample))), collapse = ";"),
 
     psm_best_Probability =
@@ -159,7 +164,17 @@ ranked_peptides <- ranked_peptides %>%
   ) %>%
   select(-any_of(c("score_fractions", "score_entries", "reproducibility_score")))
 
-writexl::write_xlsx(ranked_peptides, file.path(paste0(results_dir, "/", patientid, "_peptide_ranking.xlsx")))
+ranked_peptides_output <- ranked_peptides %>%
+  relocate(any_of(c(
+    "Prev AA",
+    "Next AA",
+    "Protein.Start",
+    "Protein.End",
+    "Peptide Length"
+  )), .after = "PeptideSequence") %>%
+  relocate(any_of("Protein"), .after = "Peptide Length")
+
+writexl::write_xlsx(ranked_peptides_output, file.path(paste0(results_dir, "/", patientid, "_peptide_ranking.xlsx")))
 
 #============================
 # 1) HEATMAP INPUT
