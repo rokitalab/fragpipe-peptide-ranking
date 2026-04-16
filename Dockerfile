@@ -61,6 +61,7 @@ RUN R -e 'BiocManager::install(c( \
   "RColorBrewer", \
   "RSQLite", \
   "readxl", \
+  "openxlsx", \
   "R.utils", \
   "tidytext", \
   "UpSetR", \
