@@ -88,6 +88,59 @@ pct_rank01_abundance <- function(x) {
   dplyr::percent_rank(x)
 }
 
+extract_splice_chr_start_end <- function(protein_values) {
+  values <- as.character(protein_values)
+  n <- length(values)
+
+  chr <- rep(NA_character_, n)
+  start <- rep(NA_real_, n)
+  end <- rep(NA_real_, n)
+
+  splice_pat <- "^chr[^:]+:(?:\\d+-\\d+_\\d+-\\d+|\\d+_\\d+)_.+_phase[0-2]$"
+  snv_or_fusion_pat <- "peptMutPos=|Protein_fusion_site:"
+
+  for (i in seq_len(n)) {
+    value <- values[i]
+    if (is.na(value) || value == "" || grepl(snv_or_fusion_pat, value)) {
+      next
+    }
+    if (!grepl(splice_pat, value)) {
+      next
+    }
+
+    chr[i] <- sub("^(chr[^:]+):.*$", "\\1", value)
+
+    match_four_coords <- regmatches(
+      value,
+      regexec("^chr[^:]+:(\\d+)-(\\d+)_(\\d+)-(\\d+)_.+_phase[0-2]$", value)
+    )[[1]]
+
+    if (length(match_four_coords) == 5) {
+      coords <- as.numeric(match_four_coords[2:5])
+      start[i] <- min(coords)
+      end[i] <- max(coords)
+      next
+    }
+
+    match_two_coords <- regmatches(
+      value,
+      regexec("^chr[^:]+:(\\d+)_(\\d+)_.+_phase[0-2]$", value)
+    )[[1]]
+
+    if (length(match_two_coords) == 3) {
+      coords <- as.numeric(match_two_coords[2:3])
+      start[i] <- min(coords)
+      end[i] <- max(coords)
+    }
+  }
+
+  tibble(
+    Chr = chr,
+    Start = start,
+    End = end
+  )
+}
+
 
 ranked_peptides <- peptide_rank_input %>%
   mutate(
@@ -165,6 +218,7 @@ ranked_peptides <- ranked_peptides %>%
   select(-any_of(c("score_fractions", "score_entries", "reproducibility_score")))
 
 ranked_peptides_output <- ranked_peptides %>%
+  bind_cols(extract_splice_chr_start_end(.$Protein)) %>%
   relocate(any_of(c(
     "Prev AA",
     "Next AA",
@@ -172,9 +226,15 @@ ranked_peptides_output <- ranked_peptides %>%
     "Protein.End",
     "Peptide Length"
   )), .after = "PeptideSequence") %>%
-  relocate(any_of("Protein"), .after = "Peptide Length")
+  relocate(any_of("Protein"), .after = "Peptide Length") %>%
+  relocate(any_of(c("Chr", "Start", "End")), .after = "Protein")
 
-writexl::write_xlsx(ranked_peptides_output, file.path(paste0(results_dir, "/", patientid, "_peptide_ranking.xlsx")))
+openxlsx::write.xlsx(
+  ranked_peptides_output,
+  file.path(paste0(results_dir, "/", patientid, "_peptide_ranking.xlsx")),
+  keepNA = TRUE,
+  na.string = "NA"
+)
 
 #============================
 # 1) HEATMAP INPUT
