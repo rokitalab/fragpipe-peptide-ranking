@@ -6,10 +6,13 @@ library(xml2)
 library(tibble)
 library(optparse)
 
+source("util.R")
+
 option_list <- list(
   make_option("--input_dir", type = "character", default = "cavatica-local"),
   make_option("--patient_id", type = "character", default = "IMPACT002"),
-  make_option("--ba_list", type = "character", default = "config/ba_dirs_impact002.txt")
+  make_option("--ba_list", type = "character", default = "config/ba_dirs_impact002.txt"),
+  make_option("--strict_na", type = "logical", default = FALSE)
 )
 
 opt <- parse_args(OptionParser(option_list = option_list))
@@ -91,6 +94,35 @@ safe_read_csv <- function(path) {
 
 safe_read_tsv <- function(path) {
   read_tsv(path, show_col_types = FALSE)
+}
+
+normalize_spectrum_id <- function(x) {
+  x_chr <- as.character(x)
+  out <- x_chr
+
+  # FragPipe spectrum IDs are usually run.scan.scan.charge; remove zero-padding
+  # in numeric tokens so psm.tsv and percolator IDs match reliably.
+  for (i in seq_along(x_chr)) {
+    value <- x_chr[i]
+    if (is.na(value) || value == "") {
+      next
+    }
+
+    parts <- strsplit(value, "\\.", fixed = FALSE)[[1]]
+    if (length(parts) < 4) {
+      out[i] <- value
+      next
+    }
+
+    numeric_idx <- suppressWarnings(!is.na(as.numeric(parts)))
+    if (any(numeric_idx)) {
+      parts[numeric_idx] <- as.character(as.integer(parts[numeric_idx]))
+    }
+
+    out[i] <- paste(parts, collapse = ".")
+  }
+
+  out
 }
 
 extract_prot_fdr <- function(dir) {
@@ -474,6 +506,13 @@ read_fraction_psm <- function(results_dir, sample, task_id, fdr) {
     
     dat %>%
       select(all_of(keep_cols)) %>%
+      {
+        if ("Spectrum" %in% names(.)) {
+          mutate(., Spectrum = normalize_spectrum_id(Spectrum))
+        } else {
+          .
+        }
+      } %>%
       mutate(
         fraction = frac_dir,
         sample = sample,
@@ -530,7 +569,7 @@ read_fraction_percolator <- function(results_dir, sample, task_id, fdr) {
     # PSMId format: {Spectrum}_{rank} — strip trailing rank integer
     dat %>%
       mutate(
-        Spectrum = str_replace(PSMId, "_\\d+$", ""),
+        Spectrum = normalize_spectrum_id(str_replace(PSMId, "_\\d+$", "")),
         fraction = frac_dir,
         sample   = sample,
         task_id  = task_id,
@@ -709,6 +748,27 @@ peptide_with_all_stats <- peptide_df %>%
       "source_file")#,
 #    everything()
   )
+
+if (isTRUE(opt$strict_na)) {
+  strict_na_cols <- c(
+    "PeptideSequence",
+    "psm_best_Hyperscore",
+    "psm_best_Nextscore",
+    "psm_best_SpectralSim",
+    "psm_best_RTScore",
+    "psm_best_Intensity",
+    "perc_best_score",
+    "perc_best_qvalue",
+    "perc_best_pep"
+  )
+
+  validate_required_cols(peptide_with_all_stats, strict_na_cols)
+  validate_no_na(
+    peptide_with_all_stats,
+    strict_na_cols,
+    extra_context_cols = c("sample", "task_id")
+  )
+}
 
 writexl::write_xlsx(peptide_with_all_stats, file.path(paste0(results_dir, "/", patientid, "_peptide_stats_summary.xlsx")))
 

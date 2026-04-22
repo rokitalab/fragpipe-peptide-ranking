@@ -5,12 +5,16 @@ library(circlize)
 library(grid)
 library(readxl)
 library(optparse)
+
+source("util.R")
+
 ht_opt$message = FALSE
 
 option_list <- list(
   make_option("--patient_id", type = "character", default = "IMPACT002"),
   make_option("--input_dir", type = "character", default = "cavatica-local"),
-  make_option("--pdf_height", type = "double", default = NA_real_)
+  make_option("--pdf_height", type = "double", default = NA_real_),
+  make_option("--strict_na", type = "logical", default = FALSE)
 )
 
 opt <- parse_args(OptionParser(option_list = option_list))
@@ -21,6 +25,23 @@ fragpipe_dir <- normalizePath(opt$input_dir, mustWork = FALSE)
 results_dir <- file.path(fragpipe_dir, patientid)
 
 peptide_with_all_stats <- readxl::read_excel(file.path(paste0(results_dir, "/", patientid, "_peptide_stats_summary.xlsx")))
+
+if (isTRUE(opt$strict_na)) {
+  strict_na_cols <- c(
+    "PeptideSequence",
+    "perc_best_score",
+    "perc_best_qvalue",
+    "perc_best_pep",
+    "psm_best_Hyperscore",
+    "psm_best_Nextscore",
+    "psm_best_SpectralSim",
+    "psm_best_RTScore",
+    "psm_best_Intensity"
+  )
+
+  validate_required_cols(peptide_with_all_stats, strict_na_cols)
+  validate_no_na(peptide_with_all_stats, strict_na_cols)
+}
 
 #============================
 # 7) ranking peptides
