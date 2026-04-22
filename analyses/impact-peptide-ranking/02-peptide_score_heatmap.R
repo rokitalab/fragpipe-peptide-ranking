@@ -31,6 +31,11 @@ peptide_rank_input <- peptide_with_all_stats %>%
   group_by(PeptideSequence) %>%
   summarise(
     Protein = first(na.omit(Protein)),
+    `Prev AA` = if (all(is.na(`Prev AA`))) NA_character_ else first(na.omit(`Prev AA`)),
+    `Next AA` = if (all(is.na(`Next AA`))) NA_character_ else first(na.omit(`Next AA`)),
+    Protein.Start = if (all(is.na(Protein.Start))) NA_real_ else first(na.omit(Protein.Start)),
+    Protein.End = if (all(is.na(Protein.End))) NA_real_ else first(na.omit(Protein.End)),
+    `Peptide Length` = if (all(is.na(`Peptide Length`))) NA_real_ else first(na.omit(`Peptide Length`)),
     sample = paste(sort(unique(na.omit(sample))), collapse = ";"),
 
     psm_best_Probability =
@@ -81,6 +86,59 @@ inv_pct_rank01 <- function(x, min_score = 0.1) {
 pct_rank01_abundance <- function(x) {
   if (all(is.na(x))) return(rep(NA_real_, length(x)))
   dplyr::percent_rank(x)
+}
+
+extract_splice_chr_start_end <- function(protein_values) {
+  values <- as.character(protein_values)
+  n <- length(values)
+
+  chr <- rep(NA_character_, n)
+  start <- rep(NA_real_, n)
+  end <- rep(NA_real_, n)
+
+  splice_pat <- "^chr[^:]+:(?:\\d+-\\d+_\\d+-\\d+|\\d+_\\d+)_.+_phase[0-2]$"
+  snv_or_fusion_pat <- "peptMutPos=|Protein_fusion_site:"
+
+  for (i in seq_len(n)) {
+    value <- values[i]
+    if (is.na(value) || value == "" || grepl(snv_or_fusion_pat, value)) {
+      next
+    }
+    if (!grepl(splice_pat, value)) {
+      next
+    }
+
+    chr[i] <- sub("^(chr[^:]+):.*$", "\\1", value)
+
+    match_four_coords <- regmatches(
+      value,
+      regexec("^chr[^:]+:(\\d+)-(\\d+)_(\\d+)-(\\d+)_.+_phase[0-2]$", value)
+    )[[1]]
+
+    if (length(match_four_coords) == 5) {
+      coords <- as.numeric(match_four_coords[2:5])
+      start[i] <- min(coords)
+      end[i] <- max(coords)
+      next
+    }
+
+    match_two_coords <- regmatches(
+      value,
+      regexec("^chr[^:]+:(\\d+)_(\\d+)_.+_phase[0-2]$", value)
+    )[[1]]
+
+    if (length(match_two_coords) == 3) {
+      coords <- as.numeric(match_two_coords[2:3])
+      start[i] <- min(coords)
+      end[i] <- max(coords)
+    }
+  }
+
+  tibble(
+    Chr = chr,
+    Start = start,
+    End = end
+  )
 }
 
 
@@ -159,7 +217,24 @@ ranked_peptides <- ranked_peptides %>%
   ) %>%
   select(-any_of(c("score_fractions", "score_entries", "reproducibility_score")))
 
-writexl::write_xlsx(ranked_peptides, file.path(paste0(results_dir, "/", patientid, "_peptide_ranking.xlsx")))
+ranked_peptides_output <- ranked_peptides %>%
+  bind_cols(extract_splice_chr_start_end(.$Protein)) %>%
+  relocate(any_of(c(
+    "Prev AA",
+    "Next AA",
+    "Protein.Start",
+    "Protein.End",
+    "Peptide Length"
+  )), .after = "PeptideSequence") %>%
+  relocate(any_of("Protein"), .after = "Peptide Length") %>%
+  relocate(any_of(c("Chr", "Start", "End")), .after = "Protein")
+
+openxlsx::write.xlsx(
+  ranked_peptides_output,
+  file.path(paste0(results_dir, "/", patientid, "_peptide_ranking.xlsx")),
+  keepNA = TRUE,
+  na.string = "NA"
+)
 
 #============================
 # 1) HEATMAP INPUT
