@@ -14,10 +14,13 @@ option_list <- list(
   make_option("--patient_id", type = "character", default = "IMPACT002"),
   make_option("--input_dir", type = "character", default = "cavatica-local"),
   make_option("--pdf_height", type = "double", default = NA_real_),
-  make_option("--strict_na", type = "logical", default = FALSE)
+  make_option("--strict_na", type = "logical", default = FALSE),
+  make_option("--show_fractions", type = "logical", default = FALSE)
 )
 
 opt <- parse_args(OptionParser(option_list = option_list))
+
+show_fractions <- isTRUE(opt$show_fractions)
 
 patientid <- opt$patient_id
 
@@ -306,49 +309,82 @@ rownames(mat) <- heatmap_df$PeptideSequence
 # 3) ROW ANNOTATIONS
 #============================
 
-row_ha <- rowAnnotation(
-  `Group (q-value)` = heatmap_df$peptide_group,
-  Fractions = heatmap_df$fraction_group,
-  col = list(
-    `Group (q-value)` = c(
-        "Group A" = "#009E73",
-        "Group B" = "#F0E442",
-        "Group C" = "#D55E00",
-        "Group D" = "#7570b3"
-      ),
-    Fractions = c(
-      "1" = "#fddbc7",
-      "2" = "#f4a582",
-      "3" = "#ca0020",
-      "4+" = "darkred",
-      "unknown" = "grey85"
-    )
-  ),
-  gp = gpar(col = "black", lwd = 0.4),
-  annotation_legend_param = list(
-    `Group (q-value)` = list(
-      at = c("Group A", "Group B", "Group C", "Group D"),
-      labels = c(
-        "A (<=0.01)",
-        "B (<=0.05)",
-        "C (<=0.10)",
-        "D (>0.10)"
-      ),
-      border = "black",
-      labels_gp = gpar(fontsize = 9),
-      title_gp = gpar(fontsize = 10, fontface = "bold")
+if (show_fractions) {
+  row_ha <- rowAnnotation(
+    `Group (q-value)` = heatmap_df$peptide_group,
+    Fractions = heatmap_df$fraction_group,
+    col = list(
+      `Group (q-value)` = c(
+          "Group A" = "#009E73",
+          "Group B" = "#F0E442",
+          "Group C" = "#D55E00",
+          "Group D" = "#7570b3"
+        ),
+      Fractions = c(
+        "1" = "#fddbc7",
+        "2" = "#f4a582",
+        "3" = "#ca0020",
+        "4+" = "darkred",
+        "unknown" = "grey85"
+      )
     ),
-    Fractions = list(
-      border = "black",
-      labels_gp = gpar(fontsize = 9),
-      title_gp = gpar(fontsize = 10, fontface = "bold")
-    )
-  ),
-  annotation_name_side = "top",
-  annotation_name_gp = gpar(fontsize = 10),
-  simple_anno_size = unit(0.35, "cm"),
-  na_col = "grey85"
-)
+    gp = gpar(col = "black", lwd = 0.4),
+    annotation_legend_param = list(
+      `Group (q-value)` = list(
+        at = c("Group A", "Group B", "Group C", "Group D"),
+        labels = c(
+          "A (<=0.01)",
+          "B (<=0.05)",
+          "C (<=0.10)",
+          "D (>0.10)"
+        ),
+        border = "black",
+        labels_gp = gpar(fontsize = 9),
+        title_gp = gpar(fontsize = 10, fontface = "bold")
+      ),
+      Fractions = list(
+        border = "black",
+        labels_gp = gpar(fontsize = 9),
+        title_gp = gpar(fontsize = 10, fontface = "bold")
+      )
+    ),
+    annotation_name_side = "top",
+    annotation_name_gp = gpar(fontsize = 10),
+    simple_anno_size = unit(0.35, "cm"),
+    na_col = "grey85"
+  )
+} else {
+  row_ha <- rowAnnotation(
+    `Group (q-value)` = heatmap_df$peptide_group,
+    col = list(
+      `Group (q-value)` = c(
+          "Group A" = "#009E73",
+          "Group B" = "#F0E442",
+          "Group C" = "#D55E00",
+          "Group D" = "#7570b3"
+        )
+    ),
+    gp = gpar(col = "black", lwd = 0.4),
+    annotation_legend_param = list(
+      `Group (q-value)` = list(
+        at = c("Group A", "Group B", "Group C", "Group D"),
+        labels = c(
+          "A (<=0.01)",
+          "B (<=0.05)",
+          "C (<=0.10)",
+          "D (>0.10)"
+        ),
+        border = "black",
+        labels_gp = gpar(fontsize = 9),
+        title_gp = gpar(fontsize = 10, fontface = "bold")
+      )
+    ),
+    annotation_name_side = "top",
+    annotation_name_gp = gpar(fontsize = 10),
+    simple_anno_size = unit(0.35, "cm"),
+    na_col = "grey85"
+  )
+}
 
 #============================
 # 4) SAMPLE/RUN PRESENCE
